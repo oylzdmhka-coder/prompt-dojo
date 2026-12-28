@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Prompt Dojo · 提示词道场</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">道</div>
+        <div>
+          <h1 class="brand-title">Prompt Dojo · 提示词道场</h1>
+          <p class="brand-subtitle">本地自检 · 老师批卷 · 模板沉淀</p>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" role="tablist" aria-label="主导航">
+        <button class="nav-tab is-active" data-view="arena" role="tab" aria-selected="true">训练场</button>
+        <button class="nav-tab" data-view="builder" role="tab" aria-selected="false">积木构造器</button>
+        <button class="nav-tab" data-view="vault" role="tab" aria-selected="false">武器库</button>
+        <button class="nav-tab" data-view="progress" role="tab" aria-selected="false">成长档案</button>
+      </nav>
+
+      <div class="header-stats" aria-label="练习统计">
+        <span class="stat-pill">已批改 <strong id="header-completed">0/16</strong></span>
+        <span class="stat-pill">连续 <strong id="header-streak">0</strong> 天</span>
+        <button class="sync-pill" id="sync-status-btn" type="button" title="配置 GitHub 私有 Gist 云同步">
+          <span class="sync-dot" id="sync-dot"></span>
+          <span id="sync-status-text">未配置云同步</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="app-main">
+    <!-- ==================== 1. 训练场 ==================== -->
+    <section id="view-arena" class="view is-active" aria-label="训练场">
+      <div class="arena-layout">
+        <aside class="arena-sidebar card">
+          <div class="sidebar-filters">
+            <div class="filter-group">
+              <span class="filter-label">领域</span>
+              <div class="filter-pills" id="arena-domain-filters">
+                <button class="pill is-active" data-domain="all">全部</button>
+                <button class="pill" data-domain="web">网页</button>
+                <button class="pill" data-domain="image">生图</button>
+                <button class="pill" data-domain="video">视频</button>
+                <button class="pill" data-domain="editing">编辑</button>
+              </div>
+            </div>
+            <div class="filter-group">
+              <span class="filter-label">难度</span>
+              <div class="filter-pills" id="arena-difficulty-filters">
+                <button class="pill is-active" data-difficulty="all">全部</button>
+                <button class="pill" data-difficulty="入门">入门</button>
+                <button class="pill" data-difficulty="进阶">进阶</button>
+                <button class="pill" data-difficulty="实战">实战</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="challenge-list" id="challenge-list" role="list"></div>
+        </aside>
+
+        <div class="arena-workspace">
+          <div class="card challenge-card" id="challenge-header-card">
+            <div class="challenge-meta-row">
+              <span class="badge badge-domain" id="active-domain-badge">网页开发</span>
+              <span class="badge badge-type" id="active-type-badge">烂词改造</span>
+              <span class="badge badge-diff" id="active-diff-badge">入门</span>
+              <span class="badge badge-score is-hidden" id="active-best-score">最佳 0 分</span>
+            </div>
+            <h2 class="challenge-title" id="active-title">请选择左侧题目</h2>
+            <p class="challenge-brief" id="active-brief"></p>
+
+            <div class="bad-prompt-box is-hidden" id="bad-prompt-box">
+              <div class="box-label">原始模糊提示词（待改造）</div>
+              <p class="bad-prompt-text" id="active-bad-prompt"></p>
+            </div>
+
+            <div class="hint-section">
+              <button class="text-btn" id="toggle-hint-btn" type="button">展开提示锦囊</button>
+              <div class="hint-body is-hidden" id="hint-body"></div>
+            </div>
+          </div>
+
+          <div class="card editor-card">
+            <div class="editor-header">
+              <div>
+                <h3 class="section-title">你的提示词</h3>
+                <p class="section-hint">写完后本地会自动检测维度覆盖情况，也可以点选维度手动确认。</p>
+              </div>
+              <div class="editor-tools">
+                <span class="char-count" id="editor-char-count">0 字</span>
+                <button class="btn btn-ghost btn-sm" id="clear-draft-btn" type="button">清空</button>
+                <button class="btn btn-ghost btn-sm" id="run-check-btn" type="button">本地体检</button>
+              </div>
+            </div>
+
+            <textarea
+              id="prompt-editor"
+              class="prompt-textarea"
+              rows="7"
+              placeholder="在这里写出你的提示词……试着把主体/目标、风格、结构/动作、边界约束说具体，少用“高级感/好看/帮我优化”这类抽象词。"
+            ></textarea>
+
+            <!-- 本地维度体检面板 -->
+            <div class="diagnostic-panel">
+              <div class="diagnostic-top">
+                <div class="readiness-wrap">
+                  <span class="readiness-label">本地完整度自检</span>
+                  <div class="readiness-bar" aria-hidden="true">
+                    <div class="readiness-fill" id="readiness-fill" style="width: 0%"></div>
+                  </div>
+                  <strong class="readiness-score" id="readiness-score">0 / 100</strong>
+                </div>
+                <span class="readiness-summary" id="readiness-summary">命中 0 / 6 个关键维度（点击卡片可手动切换）</span>
+              </div>
+
+              <div class="dimension-grid" id="dimension-grid"></div>
+              <div class="diagnostic-warnings is-hidden" id="diagnostic-warnings"></div>
+            </div>
+
+            <div class="note-row">
+              <label for="teacher-note-input" class="field-label">给老师的备注（可选）</label>
+              <input
+                id="teacher-note-input"
+                type="text"
+                class="text-input"
+                placeholder="例如：我不太确定运镜该怎么写 / 我想重点练约束条件"
+              />
+            </div>
+
+            <div class="action-bar">
+              <button class="btn btn-primary" id="copy-submission-btn" type="button">复制交卷包，发给老师批改</button>
+              <button class="btn btn-secondary" id="toggle-reference-btn" type="button">查看参考示范</button>
+              <button class="btn btn-secondary" id="save-to-vault-btn" type="button">存入武器库</button>
+            </div>
+          </div>
+
+          <!-- 参考示范对比 -->
+          <div class="card reference-card is-hidden" id="reference-card">
+            <div class="card-head-row">
+              <h3 class="section-title">参考示范与拆解</h3>
+              <button class="btn btn-ghost btn-sm" id="copy-reference-btn" type="button">复制参考提示词</button>
+            </div>
+            <div class="compare-grid">
+              <div class="compare-col">
+                <div class="box-label">你的当前版本</div>
+                <pre class="compare-pre" id="compare-user-text"></pre>
+              </div>
+              <div class="compare-col compare-col-ref">
+                <div class="box-label">高分示范版本</div>
+                <pre class="compare-pre" id="compare-ref-text"></pre>
+              </div>
+            </div>
+            <div class="annotations-box">
+              <div class="box-label">为什么这份示范有效</div>
+              <ul class="annotations-list" id="reference-annotations"></ul>
+            </div>
+          </div>
+
+          <!-- 登记老师批改结果 -->
+          <div class="card grade-card">
+            <div class="card-head-row">
+              <div>
+                <h3 class="section-title">登记老师批改结果</h3>
+                <p class="section-hint">把我在对话里给你的「老师评分」和「本次核心收获」填进来，沉淀到成长档案。</p>
+              </div>
+              <button class="btn btn-ghost btn-sm" id="toggle-grade-btn" type="button">收起</button>
+            </div>
+            <div class="grade-form" id="grade-form">
+              <div class="grade-inputs">
+                <div class="grade-score-field">
+                  <label for="teacher-score-input" class="field-label">老师评分（0–100）</label>
+                  <input
+                    id="teacher-score-input"
+                    type="number"
+                    min="0"
+                    max="100"
+                    class="text-input"
+                    placeholder="例如 78"
+                  />
+                </div>
+                <div class="grade-takeaway-field">
+                  <label for="teacher-takeaway-input" class="field-label">本次核心收获（一句话）</label>
+                  <input
+                    id="teacher-takeaway-input"
+                    type="text"
+                    class="text-input"
+                    placeholder="例如：写生视频要先交代动作起点和终点，再补运镜方式"
+                  />
+                </div>
+              </div>
+              <div class="grade-actions">
+                <button class="btn btn-secondary" id="save-grade-btn" type="button">保存进成长档案</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 2. 积木构造器 ==================== -->
+    <section id="view-builder" class="view" aria-label="积木构造器">
+      <div class="card builder-toolbar">
+        <div>
+          <h2 class="section-title">积木构造器</h2>
+          <p class="section-hint">不确定从哪写起时，按 6 块积木逐项补齐，点选下方词条可直接填入专业表达。</p>
+        </div>
+        <div class="filter-pills" id="builder-domain-tabs">
+          <button class="pill is-active" data-domain="web">网页开发</button>
+          <button class="pill" data-domain="image">AI 生图</button>
+          <button class="pill" data-domain="video">AI 生视频</button>
+          <button class="pill" data-domain="editing">编辑与写作</button>
+        </div>
+      </div>
+
+      <div class="builder-layout">
+        <div class="card builder-blocks" id="builder-blocks"></div>
+
+        <aside class="card builder-preview-card">
+          <div class="card-head-row">
+            <h3 class="section-title">实时拼装预览</h3>
+            <button class="btn btn-ghost btn-sm" id="builder-clear-btn" type="button">清空积木</button>
+          </div>
+          <pre class="preview-output" id="builder-preview-output"></pre>
+          <div class="builder-preview-actions">
+            <button class="btn btn-primary" id="builder-copy-btn" type="button">复制提示词</button>
+            <button class="btn btn-secondary" id="builder-check-btn" type="button">复制并请老师体检</button>
+            <button class="btn btn-secondary" id="builder-save-vault-btn" type="button">存入武器库</button>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ==================== 3. 个人武器库 ==================== -->
+    <section id="view-vault" class="view" aria-label="个人武器库">
+      <div class="card vault-toolbar">
+        <div class="vault-search-group">
+          <input id="vault-search-input" type="search" class="text-input" placeholder="搜索模板标题或内容……" />
+          <div class="filter-pills" id="vault-domain-filters">
+            <button class="pill is-active" data-domain="all">全部</button>
+            <button class="pill" data-domain="web">网页</button>
+            <button class="pill" data-domain="image">生图</button>
+            <button class="pill" data-domain="video">视频</button>
+            <button class="pill" data-domain="editing">编辑</button>
+          </div>
+        </div>
+        <div class="vault-actions">
+          <button class="btn btn-primary btn-sm" id="vault-new-btn" type="button">+ 新建模板</button>
+          <button class="btn btn-secondary btn-sm" id="vault-export-btn" type="button">导出 JSON</button>
+          <label class="btn btn-secondary btn-sm file-btn">
+            导入 JSON
+            <input id="vault-import-input" type="file" accept="application/json" hidden />
+          </label>
+        </div>
+      </div>
+
+      <div class="vault-grid" id="vault-grid"></div>
+    </section>
+
+    <!-- ==================== 4. 成长档案 ==================== -->
+    <section id="view-progress" class="view" aria-label="成长档案">
+      <div class="kpi-grid">
+        <div class="card kpi-card">
+          <span class="kpi-label">累计交卷数</span>
+          <strong class="kpi-value" id="kpi-total-submissions">0</strong>
+        </div>
+        <div class="card kpi-card">
+          <span class="kpi-label">平均老师评分</span>
+          <strong class="kpi-value" id="kpi-avg-teacher">—</strong>
+        </div>
+        <div class="card kpi-card">
+          <span class="kpi-label">本地平均自检分</span>
+          <strong class="kpi-value" id="kpi-avg-local">—</strong>
+        </div>
+        <div class="card kpi-card">
+          <span class="kpi-label">武器库模板数</span>
+          <strong class="kpi-value" id="kpi-vault-count">0</strong>
+        </div>
+      </div>
+
+      <div class="card mastery-card">
+        <div class="card-head-row">
+          <h2 class="section-title">四大领域掌握度</h2>
+          <div class="backup-actions">
+            <button class="btn btn-secondary btn-sm" id="all-export-btn" type="button">导出全部备份</button>
+            <label class="btn btn-secondary btn-sm file-btn">
+              恢复备份
+              <input id="all-import-input" type="file" accept="application/json" hidden />
+            </label>
+          </div>
+        </div>
+        <div class="mastery-grid" id="mastery-grid"></div>
+      </div>
+
+      <div class="card history-card">
+        <h2 class="section-title">批改记录</h2>
+        <div class="history-list" id="history-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 武器库新建/编辑弹窗 -->
+  <div class="modal-backdrop is-hidden" id="vault-modal" role="dialog" aria-modal="true" aria-labelledby="vault-modal-title">
+    <div class="modal card">
+      <div class="card-head-row">
+        <h3 class="section-title" id="vault-modal-title">新建模板</h3>
+        <button class="btn btn-ghost btn-sm" id="vault-modal-close" type="button">关闭</button>
+      </div>
+      <div class="modal-body">
+        <label class="field-label" for="vault-title-input">模板标题</label>
+        <input id="vault-title-input" type="text" class="text-input" placeholder="例如：极简着陆页母版" />
+
+        <label class="field-label" for="vault-domain-select">所属领域</label>
+        <select id="vault-domain-select" class="text-input">
+          <option value="web">网页开发</option>
+          <option value="image">AI 生图</option>
+          <option value="video">AI 生视频</option>
+          <option value="editing">编辑与写作</option>
+        </select>
+
+        <label class="field-label" for="vault-content-input">模板内容（可用 {{变量名}} 标记可替换部分）</label>
+        <textarea id="vault-content-input" class="prompt-textarea" rows="8" placeholder="输入可复用的提示词母版……"></textarea>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" id="vault-modal-cancel" type="button">取消</button>
+        <button class="btn btn-primary" id="vault-modal-save" type="button">保存模板</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 剪贴板回退弹窗 -->
+  <div class="modal-backdrop is-hidden" id="copy-modal" role="dialog" aria-modal="true" aria-labelledby="copy-modal-title">
+    <div class="modal card">
+      <div class="card-head-row">
+        <h3 class="section-title" id="copy-modal-title">手动复制内容</h3>
+        <button class="btn btn-ghost btn-sm" id="copy-modal-close" type="button">关闭</button>
+      </div>
+      <p class="section-hint">当前浏览器限制了自动写入剪贴板，请按 Cmd+C / Ctrl+C 复制下方已选中的文本。</p>
+      <textarea id="copy-modal-textarea" class="prompt-textarea" rows="10" readonly></textarea>
+      <div class="modal-footer">
+        <button class="btn btn-primary" id="copy-modal-select-btn" type="button">全选文本</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GitHub 私有 Gist 云同步弹窗 -->
+  <div class="modal-backdrop is-hidden" id="sync-modal" role="dialog" aria-modal="true" aria-labelledby="sync-modal-title">
+    <div class="modal card">
+      <div class="card-head-row">
+        <h3 class="section-title" id="sync-modal-title">GitHub 私有 Gist 多端同步</h3>
+        <button class="btn btn-ghost btn-sm" id="sync-modal-close" type="button">关闭</button>
+      </div>
+
+      <div class="sync-meta-row">
+        <span class="badge badge-type" id="sync-runtime-badge">仅本地存储</span>
+        <span class="section-hint" id="sync-last-time">尚未同步</span>
+      </div>
+
+      <details class="sync-guide">
+        <summary>3 步开启多端同步（可复用考公平台同一个 Token）</summary>
+        <ol>
+          <li>如果你之前给考公平台生成过仅含 <code>gist</code> 权限的 Token，<strong>直接复用同一个即可</strong>，数据会存成独立的 <code>prompt-dojo-sync.json</code>，互不干扰。</li>
+          <li>没有的话：GitHub → <code>Settings</code> → <code>Developer settings</code> → <code>Personal access tokens (classic)</code> → 生成仅勾选 <code>gist</code> 的 Token。</li>
+          <li>在电脑、手机或 iPad 各自粘贴一次 Token 并点击「连接并自动匹配云空间」，草稿、批改记录与武器库就会自动同步。</li>
+        </ol>
+      </details>
+
+      <form id="sync-config-form" class="modal-body">
+        <label class="field-label" for="input-gist-token">GitHub Personal Access Token（仅保存在当前设备浏览器本地）</label>
+        <input type="password" id="input-gist-token" class="text-input" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx" autocomplete="off" />
+
+        <label class="field-label" for="input-gist-id">Gist ID（首次连接会自动查找或创建，无须手动填写）</label>
+        <input type="text" id="input-gist-id" class="text-input" placeholder="自动识别或手动填入 Gist ID" />
+
+        <label class="sync-checkbox-row">
+          <input type="checkbox" id="input-auto-sync" checked />
+          <span>修改草稿、武器库或登记批改后自动同步到云端</span>
+        </label>
+
+        <div class="sync-btn-row">
+          <button type="submit" class="btn btn-primary" id="sync-connect-btn">连接并自动匹配云空间</button>
+          <button type="button" class="btn btn-secondary" id="sync-pull-btn">立即拉取云端</button>
+          <button type="button" class="btn btn-secondary" id="sync-push-btn">立即推送云端</button>
+          <button type="button" class="btn btn-danger" id="sync-disconnect-btn">断开云同步</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+  <script src="data.js"></script>
+  <script src="sync.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

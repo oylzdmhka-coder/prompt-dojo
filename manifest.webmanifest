@@ -1,0 +1,16 @@
+{
+  "name": "Prompt Dojo · 提示词道场",
+  "short_name": "提示词道场",
+  "description": "面向网页开发、AI 生图、AI 生视频与编辑写作的提示词训练工作台，支持 GitHub 私有 Gist 多端同步。",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#F7F5F0",
+  "theme_color": "#1C1B18",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
